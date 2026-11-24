@@ -1,0 +1,25 @@
+# 事件系统观察列表（占位）。脚本只分析与这些代码相关的影响。
+# 以后要扩容时编辑本文件；不要默认并入 xStocks 交易白名单。
+timezone: Asia/Shanghai
+tickers:
+  - symbol: NVDA
+    name: NVIDIA Corporation
+    notes: AI 加速器，出口管制敏感
+  - symbol: ORCL
+    name: Oracle Corporation
+    notes: 云与算力合同
+  - symbol: TSM
+    name: TSMC
+    notes: 先进制程代工；别名 TSMC
+  - symbol: AVGO
+    name: Broadcom Inc.
+    notes: 占位
+  - symbol: GOOGL
+    name: Alphabet Inc.
+    notes: 占位
+aliases:
+  TSMC: TSM
+  GOOG: GOOGL
+  英伟达: NVDA
+  甲骨文: ORCL
+  台积电: TSM
