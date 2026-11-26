@@ -1,0 +1,19 @@
+# Secrets and local env
+.env
+**/.env
+
+# Python
+.venv/
+**/__pycache__/
+*.pyc
+*.pyo
+
+# OS / editor
+.DS_Store
+.idea/
+.vscode/
+
+# Obsidian local workspace (keep other .obsidian config if added later)
+.obsidian/workspace.json
+.obsidian/workspace-mobile.json
+.obsidian/cache/

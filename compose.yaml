@@ -1,0 +1,19 @@
+services:
+  knock-on:
+    build: .
+    image: knock-on:local
+    container_name: knock-on
+    user: "501:20"
+    ports:
+      - "127.0.0.1:8765:8765"
+    environment:
+      EVENT_VAULT_PATH: /vault
+      TZ: Asia/Shanghai
+      KNOCK_BIND: 0.0.0.0
+      KNOCK_DESK_URL: http://host.docker.internal:3920
+    env_file:
+      - scripts/.env
+    volumes:
+      - /Users/rango/EventVault:/vault
+      - ./app:/app/app:ro
+    restart: unless-stopped
