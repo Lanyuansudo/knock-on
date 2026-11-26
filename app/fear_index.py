@@ -14,6 +14,14 @@ OPEN = time(9, 30)
 REGULAR_CLOSE = time(16, 0)
 EARLY_CLOSE = time(13, 0)
 SOURCE = "https://production.dataviz.cnn.io/index/fearandgreed/graphdata"
+# CNN 美股恐慌贪婪。加密货币的 Fear & Greed 是另一套指数，不在这里。
+RATINGS = {
+    "extreme fear": ("极度恐慌", "extreme"),
+    "fear": ("恐慌", "fear"),
+    "neutral": ("中性", "neutral"),
+    "greed": ("贪婪", "greed"),
+    "extreme greed": ("极度贪婪", "extreme-greed"),
+}
 
 _lock = threading.Lock()
 _stop = threading.Event()
@@ -152,11 +160,26 @@ def _fetch() -> dict:
         raise RuntimeError("恐慌指数没有分数")
     score = float(raw["score"])
     score = max(0.0, min(100.0, score))
+    rating = str(raw.get("rating") or "").strip().lower()
+    label, zone = RATINGS.get(rating, (_label(score), ""))
+    stamp = str(raw.get("timestamp") or "")
+    source_label = ""
+    if stamp:
+        moment = datetime.fromisoformat(stamp)
+        if moment.tzinfo is None:
+            moment = moment.replace(tzinfo=NY)
+        source_label = moment.astimezone(NY).strftime("%m-%d %H:%M ET")
+    previous = raw.get("previous_close")
     return {
         "score": score,
         "display": int(round(score)),
-        "label": _label(score),
-        "source_at": str(raw.get("timestamp") or ""),
+        "label": label,
+        "zone": zone,
+        "rating": rating,
+        "source": "CNN",
+        "source_at": stamp,
+        "source_label": source_label,
+        "previous_close": None if previous is None else round(float(previous), 1),
     }
 
 
@@ -189,7 +212,20 @@ def refresh(session: str) -> dict:
 def snapshot() -> dict:
     with _lock:
         if _reading is None:
-            return {"score": None, "display": None, "label": "", "session": "", "fetched_at": None, "error": "尚未取得"}
+            return {
+                "score": None,
+                "display": None,
+                "label": "",
+                "zone": "",
+                "rating": "",
+                "source": "CNN",
+                "source_at": "",
+                "source_label": "",
+                "previous_close": None,
+                "session": "",
+                "fetched_at": None,
+                "error": "尚未取得",
+            }
         return dict(_reading)
 
 

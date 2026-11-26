@@ -152,41 +152,97 @@ function fearPoint(score, radius, cx, cy) {
   return [cx + radius * Math.cos(theta), cy - radius * Math.sin(theta)];
 }
 
-function fearArc(from, to) {
-  const [x1, y1] = fearPoint(from, 70, 100, 96);
-  const [x2, y2] = fearPoint(to, 70, 100, 96);
-  return `M ${x1.toFixed(2)} ${y1.toFixed(2)} A 70 70 0 0 1 ${x2.toFixed(2)} ${y2.toFixed(2)}`;
-}
+const FEAR_NAMES = {
+  extreme: "极度恐慌",
+  fear: "恐慌",
+  neutral: "中性",
+  greed: "贪婪",
+  "extreme-greed": "极度贪婪",
+};
+const DIAL = { cx: 110, cy: 104, outer: 96, inner: 60 };
 
 function fearZone(score) {
   return FEAR_ZONES.find(([from, to]) => score >= from && score < (to === 100 ? 101 : to))?.[2] || "neutral";
+}
+
+function fearSector(from, to) {
+  const { cx, cy, outer, inner } = DIAL;
+  const [x1, y1] = fearPoint(from, outer, cx, cy);
+  const [x2, y2] = fearPoint(to, outer, cx, cy);
+  const [x3, y3] = fearPoint(to, inner, cx, cy);
+  const [x4, y4] = fearPoint(from, inner, cx, cy);
+  return `M ${x1.toFixed(2)} ${y1.toFixed(2)} A ${outer} ${outer} 0 0 1 ${x2.toFixed(2)} ${y2.toFixed(2)} L ${x3.toFixed(2)} ${y3.toFixed(2)} A ${inner} ${inner} 0 0 0 ${x4.toFixed(2)} ${y4.toFixed(2)} Z`;
+}
+
+function fearSpin(score) {
+  const theta = Math.PI * (1 - score / 100);
+  let deg = (Math.atan2(Math.cos(theta), Math.sin(theta)) * 180) / Math.PI;
+  if (deg > 90) deg -= 180;
+  if (deg < -90) deg += 180;
+  return deg;
+}
+
+function fearNeedle(score) {
+  const { cx, cy } = DIAL;
+  const theta = Math.PI * (1 - score / 100);
+  const tip = 58;
+  const base = 18;
+  const half = 3.4;
+  const px = Math.sin(theta);
+  const py = Math.cos(theta);
+  const tx = cx + tip * Math.cos(theta);
+  const ty = cy - tip * Math.sin(theta);
+  const bx = cx + base * Math.cos(theta);
+  const by = cy - base * Math.sin(theta);
+  return `${tx.toFixed(2)},${ty.toFixed(2)} ${(bx + half * px).toFixed(2)},${(by + half * py).toFixed(2)} ${(bx - half * px).toFixed(2)},${(by - half * py).toFixed(2)}`;
 }
 
 function renderFoot() {
   const fear = state.fear;
   const score = Number(fear?.score);
   const ready = fear && Number.isFinite(score);
-  const zone = ready ? fearZone(score) : "";
-  const arcs = FEAR_ZONES.map(([from, to, name]) => {
-    const active = ready && zone === name;
-    return `<path class="fear-arc${active ? ` on ${name}` : ""}" d="${fearArc(from + 0.9, to - 0.9)}"/>`;
+  const zone = ready ? fear.zone || fearZone(score) : "";
+  const { cx, cy, inner, outer } = DIAL;
+  const wedges = FEAR_ZONES.map(([from, to, name]) => {
+    const active = zone === name;
+    const gap = 0.55;
+    return `<path class="fear-wedge${active ? ` on ${name}` : ""}" d="${fearSector(from + gap, to - gap)}"/>`;
   }).join("");
-  let needle = "";
-  if (ready) {
-    const [x1, y1] = fearPoint(score, 16, 100, 96);
-    const [x2, y2] = fearPoint(score, 62, 100, 96);
-    needle = `<line class="fear-needle" x1="${x1.toFixed(2)}" y1="${y1.toFixed(2)}" x2="${x2.toFixed(2)}" y2="${y2.toFixed(2)}"/>`;
+  const labels = FEAR_ZONES.map(([from, to, name]) => {
+    const mid = (from + to) / 2;
+    const [x, y] = fearPoint(mid, (inner + outer) / 2, cx, cy);
+    const active = zone === name ? " on" : "";
+    const word = FEAR_NAMES[name];
+    const long = word.length > 2 ? " long" : "";
+    const spin = `translate(${x.toFixed(2)} ${y.toFixed(2)}) rotate(${fearSpin(mid).toFixed(2)})`;
+    return `<text class="fear-name${active}${long}" x="0" y="0" transform="${spin}">${word}</text>`;
+  }).join("");
+  let dots = "";
+  let scale = "";
+  for (let mark = 0; mark <= 100; mark += 5) {
+    const major = mark % 25 === 0;
+    const [x, y] = fearPoint(mark, 48, cx, cy);
+    dots += `<circle class="fear-dot${major ? " major" : ""}" cx="${x.toFixed(2)}" cy="${y.toFixed(2)}" r="${major ? 1.8 : 1.15}"/>`;
+    if (major) {
+      const [nx, ny] = fearPoint(mark, 36, cx, cy);
+      scale += `<text class="fear-scale" x="${nx.toFixed(2)}" y="${ny.toFixed(2)}">${mark}</text>`;
+    }
   }
+  const needle = ready ? `<polygon class="fear-needle" points="${fearNeedle(score)}"/>` : "";
   const shown = ready ? fear.display : "—";
-  const session = { open: "开盘", close: "收盘", latest: "最新" }[fear?.session] || "尚未取得";
-  const when = fear?.fetched_at ? fmtLogTime(fear.fetched_at) : "";
-  railFoot.innerHTML = `<figure class="fear${zone ? ` ${zone}` : ""}">
-    <figcaption class="fear-kicker"><span>恐慌指数</span><b class="fear-score">${esc(shown)}</b></figcaption>
-    <svg viewBox="0 0 200 108" role="img" aria-label="${esc(ready ? `恐慌指数 ${shown}，${fear.label}` : "恐慌指数尚未取得")}">
-      ${arcs}
+  const when = fear?.source_label || (fear?.source_at ? fmtLogTime(fear.source_at) : "");
+  const label = ready ? fear.label || FEAR_NAMES[zone] || "" : "读取中";
+  railFoot.innerHTML = `<figure class="fear${zone ? ` zone-${zone}` : ""}">
+    <figcaption class="fear-kicker"><span>CNN 恐慌贪婪</span></figcaption>
+    <svg viewBox="0 0 220 118" role="img" aria-label="${esc(ready ? `CNN 美股恐慌贪婪 ${shown}，${label}，${when}` : "CNN 恐慌贪婪尚未取得")}">
+      ${wedges}
+      ${labels}
+      ${dots}
+      ${scale}
       ${needle}
+      <text class="fear-num" x="${cx}" y="${cy + 1}">${esc(shown)}</text>
     </svg>
-    <p class="fear-meta"><span class="fear-label">${esc(ready ? fear.label : "读取中")}</span> · ${esc(session)}${when ? ` ${esc(when)}` : ""}</p>
+    <p class="fear-meta"><span class="fear-label">${esc(label)}</span>${when ? ` · ${esc(when)}` : ""}</p>
   </figure>`;
 }
 

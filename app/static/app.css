@@ -107,39 +107,56 @@ button { cursor: pointer; }
 }
 .fear { margin: 0; }
 .fear-kicker {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
   color: var(--rail-dim);
   font-size: 11px;
   font-weight: 650;
-  letter-spacing: 0.06em;
+  letter-spacing: 0.08em;
 }
-.fear-score {
-  color: var(--rail-text);
+.fear.zone-extreme .fear-label { color: #ffb4bc; }
+.fear.zone-fear .fear-label { color: #f0c27a; }
+.fear.zone-neutral .fear-label { color: var(--rail-text); }
+.fear.zone-greed .fear-label,
+.fear.zone-extreme-greed .fear-label { color: #8ed4b0; }
+.fear svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  margin-top: 2px;
+  font-family: var(--sans);
+}
+.fear-wedge { fill: rgba(255, 255, 255, 0.14); }
+.fear-wedge.on.extreme { fill: #e25b6a; }
+.fear-wedge.on.fear { fill: #e0a04a; }
+.fear-wedge.on.neutral { fill: #8b97a6; }
+.fear-wedge.on.greed { fill: #5cba86; }
+.fear-wedge.on.extreme-greed { fill: #2f9d62; }
+.fear-name {
+  fill: #c5d0db;
+  font-size: 8px;
+  font-weight: 650;
+  text-anchor: middle;
+  dominant-baseline: middle;
+}
+.fear-name.long { font-size: 7px; letter-spacing: 0.06em; }
+.fear-name.on { fill: #ffffff; }
+.fear-dot { fill: rgba(255, 255, 255, 0.28); }
+.fear-dot.major { fill: #d5dee8; }
+.fear-scale {
+  fill: #8ea0b3;
+  font-size: 8px;
+  font-variant-numeric: tabular-nums;
+  text-anchor: middle;
+  dominant-baseline: middle;
+}
+.fear-needle { fill: #f4f7fa; }
+.fear-num {
+  fill: #f4f7fa;
   font-size: 22px;
   font-weight: 650;
-  letter-spacing: -0.04em;
+  text-anchor: middle;
+  dominant-baseline: middle;
   font-variant-numeric: tabular-nums;
 }
-.fear.extreme .fear-score,
-.fear.extreme .fear-label { color: #f0a8ae; }
-.fear.fear .fear-score,
-.fear.fear .fear-label { color: #f0c27a; }
-.fear.neutral .fear-score,
-.fear.neutral .fear-label { color: var(--rail-text); }
-.fear.greed .fear-score,
-.fear.greed .fear-label,
-.fear.extreme-greed .fear-score,
-.fear.extreme-greed .fear-label { color: #8ed4b0; }
-.fear svg { display: block; width: 100%; height: auto; margin-top: 2px; }
-.fear-arc { fill: none; stroke: rgba(255, 255, 255, 0.14); stroke-width: 10; }
-.fear-arc.on.extreme { stroke: #e07a84; }
-.fear-arc.on.fear { stroke: #e0a04a; }
-.fear-arc.on.neutral { stroke: #9aa6b4; }
-.fear-arc.on.greed { stroke: #5cba86; }
-.fear-arc.on.extreme-greed { stroke: #3aaa6d; }
-.fear-needle { stroke: #f4f7fa; stroke-width: 3; stroke-linecap: round; }
 .fear-label {
   display: inline;
   font-size: 12px;
@@ -147,7 +164,7 @@ button { cursor: pointer; }
   letter-spacing: 0.04em;
 }
 .fear-meta {
-  margin: 0;
+  margin: 2px 0 0;
   color: var(--rail-dim);
   font-size: 11px;
   font-variant-numeric: tabular-nums;
