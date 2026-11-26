@@ -33,13 +33,24 @@ Streamlit 留到后面：只有当你需要离开 Obsidian 的网页过滤、和
 
 ## Dataview 怎么用
 
-查询已经写在 `vault-template/Queries/timeline.md`。日常三种：
+查询已经写在 `vault-template/Queries/timeline.md`。每天先看这三节：
+
+- **全局事件**：`scope: market`，例如议息和战争，每家公司页也会列出
+- **行业事件**：`scope: industry`
+- **待判断有效期**：编辑没定窗口，或审核角色交给了人。终端里用 `python3 analyze_event.py --judge` 把 `pending` 和 `needs_human` 送给 Grok
+- **待复核**：`review_on` 已到。战争、选举、还没落地的政策通常在这里续期
+- **已过有效期**：`valid_until` 已过但状态仍开着。财报窗口过了就关，或改期
+- **仍有效**：还没关闭，且没有硬性截止或截止日未到
+
+同一条笔记可以同时出现在「仍有效」和「待复核」里。字段怎么填见 `docs/01-vault-and-templates.md` 的有效期一节。终端里等价的只读清单是 `python3 analyze_event.py --review`。
+
+其余过滤：
 
 - 全部事件，新到旧
 - `contains(tickers, "NVDA")` 只看一只
-- `severity` 为 `high` 或 `critical`，或 `status = "open"`
+- `severity` 为 `high` 或 `critical`
 
-公司笔记底部也有同样的 `contains(tickers, this.ticker)` 查询，打开 `NVDA.md` 就能看到该标的时间线。
+公司笔记底部的查询同时看 `tickers` 和 `chains`。打开 `NVDA.md` 能看到直接标到该代码的事件；打开 `Chains/TSM.md` 还能看到从供应商、客户或竞争对手传导过来的事件。时间线页有一节「经产业链传导的事件」。
 
 若查询空白：确认 Dataview 已启用，笔记在 `Events/` 下，且 `type: event`、`date` 是 `YYYY-MM-DD`（不要写成 `2026/11/24` 或带时刻的字符串）。
 

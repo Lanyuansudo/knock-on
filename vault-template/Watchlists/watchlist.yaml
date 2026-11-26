@@ -1,21 +1,33 @@
 # 事件系统观察列表（占位）。脚本只分析与这些代码相关的影响。
 # 以后要扩容时编辑本文件；不要默认并入 xStocks 交易白名单。
 timezone: Asia/Shanghai
+# holding: true 才是持仓。持仓才会把 Chains/<代码>.md 里的上下游算进信息源。
+# themes 决定要不要打开行业或全局里的专用来源，例如 export-control、sanctions、election。
 tickers:
   - symbol: NVDA
     name: NVIDIA Corporation
+    holding: false
+    themes: [export-control]
     notes: AI 加速器，出口管制敏感
   - symbol: ORCL
     name: Oracle Corporation
+    holding: false
+    themes: []
     notes: 云与算力合同
   - symbol: TSM
     name: TSMC
+    holding: false
+    themes: [export-control]
     notes: 先进制程代工；别名 TSMC
   - symbol: AVGO
     name: Broadcom Inc.
+    holding: false
+    themes: []
     notes: 占位
   - symbol: GOOGL
     name: Alphabet Inc.
+    holding: false
+    themes: []
     notes: 占位
 aliases:
   TSMC: TSM

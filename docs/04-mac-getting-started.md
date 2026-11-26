@@ -5,15 +5,15 @@
 ## 1. 安装 Obsidian 并复制模板库
 
 1. 从 https://obsidian.md 安装官方 Mac 版。
-2. 把本项目里的 `vault-template/` 文件夹完整复制到：
+2. 本机 Obsidian 库已经在：
 
-   `~/Documents/EventVault`
+   `/Users/rango/EventVault`
 
-   复制的是模板库的**内容**（`00-Inbox`、`Events`、`Companies` 等应直接出现在 `EventVault` 下），不要多套一层 `vault-template` 目录。
-3. 打开 Obsidian →「打开文件夹作为库」→ 选 `~/Documents/EventVault`。
+   模板已经放进这个文件夹。
+3. 打开 Obsidian，确认打开的是这个库。
 4. 建议关掉「将链接改成最短形式」之外的自动重构，直到你熟悉目录结构。
 
-若库要放在 iCloud 或其他路径，复制后设置环境变量 `EVENT_VAULT_PATH` 指向实际文件夹（见第 4 步）。路径里可以有空格，但要加引号。
+模板已经在 `/Users/rango/EventVault`。Obsidian 打开这个文件夹作为库。
 
 ## 2. 安装插件
 
@@ -34,66 +34,64 @@ Full Calendar 设置：
 
 可选：Templater（自动填今天日期）、Calendar（侧边小月历）。
 
-## 3. Python 环境
+## 3. 运行
 
-系统自带 Python 3 通常可用。建议 3.11 或更新。终端里：
+程序在 OrbStack 的 `knock-on` 容器里，不在 Mac 上另开 Python 环境。在项目目录：
 
 ```bash
-python3 --version
-
-mkdir -p ~/Documents/event-system
-# 把本项目的 scripts/ 整夹复制到 ~/Documents/event-system/scripts
-cd ~/Documents/event-system/scripts
-python3 -m venv .venv
-source .venv/bin/activate
-pip install -r requirements.txt
+docker compose up -d --build
 ```
 
-`requirements.txt` 里只有 `python-dotenv` 和 `PyYAML`，不是硬性依赖，但建议装上，这样 `.env` 和观察列表更好用。
+浏览器打开 http://127.0.0.1:8765 。库是 `/Users/rango/EventVault`，挂到容器里的 `/vault`。Obsidian 打开的是同一个文件夹。
 
-把脚本放到任何目录都行，真正写笔记的位置由 `EVENT_VAULT_PATH` 决定，不要求脚本在库里面。
+```bash
+docker compose exec knock-on python scripts/analyze_event.py --help
+docker compose exec knock-on python scripts/fetch_events.py --sources
+docker compose logs -f knock-on
+docker compose down
+```
 
 ## 4. 环境变量与密钥
 
 ```bash
-cd ~/Documents/event-system/scripts
+cd /Users/rango/knock-on/scripts
 cp .env.example .env
 ```
 
-用编辑器打开 `.env`，至少检查这几项：
+用编辑器打开 `.env`，至少检查这几项。容器内的库路径由 `compose.yaml` 固定为 `/vault`，会盖过这里的 `EVENT_VAULT_PATH`。
 
 | 变量 | 怎么填 |
 |------|--------|
-| `EVENT_VAULT_PATH` | `~/Documents/EventVault`（若库不在这里，改成实际路径） |
+| `EVENT_VAULT_PATH` | Mac 上的库：`/Users/rango/EventVault` |
 | `LLM_PROVIDER` | 先保持 `auto` |
 | `NVIDIA_API_KEY` | 在 https://build.nvidia.com 申请并开通要用的模型，把密钥贴这里 |
 | `NVIDIA_NIM_MODEL` | 改成你实际开通的模型 id，不要想当然用示例名 |
-| `OPENROUTER_API_KEY` | 作为后备，在 https://openrouter.ai 创建密钥后填入 |
+| `OPENROUTER_API_KEY` | 作为后备，在 https://openrouter.ai 创建密钥后填入。抓取角色默认用这份密钥 |
+| `XAI_API_KEY` | 审核角色 Grok。在 https://console.x.ai 创建密钥。模型 id 写在库里的 `System/agents.yaml`，或用 `XAI_MODEL` 盖过 |
 
-不要把密钥写进脚本、不要写进 Obsidian 笔记、不要提交 `.env`。`scripts/.gitignore` 已忽略 `.env`。
+三个角色各用哪个模型，改库里的 `System/agents.yaml`。密钥只放在 `.env`。改完后 `docker compose up -d` 让容器读到新密钥。
 
-本仓库和模板里都不含密钥。没有密钥时也能用 `--dry-run` 打通「写入笔记」这条路。
+```bash
+docker compose exec knock-on python scripts/analyze_event.py --roles
+```
 
-若不想用 `.env`，也可以在 `~/.zshrc` 里 `export NVIDIA_API_KEY=...`，效果相同。
+不要把密钥写进脚本、不要写进 Obsidian 笔记、不要提交 `.env`。
 
 ## 5. 第一次运行（先 dry-run，再正式分析）
 
 ```bash
-cd ~/Documents/event-system/scripts
-source .venv/bin/activate
+cd /Users/rango/knock-on
 
-# ① 不调用模型，只在终端预览笔记长什么样
-python3 analyze_event.py --dry-run --stdout --text "Oracle 取消与腾讯的算力合同，可能收紧对华算力获取，影响 NVDA、ORCL、TSMC。"
+# ① 不调用模型，只在终端预览笔记
+docker compose exec knock-on python scripts/analyze_event.py --dry-run --stdout --text "Oracle 取消与腾讯的算力合同，可能收紧对华算力获取，影响 NVDA、ORCL、TSMC。"
 
-# ② 仍不调用模型，但把占位笔记写入库（确认路径正确）
-python3 analyze_event.py --dry-run --write --text "Oracle 取消与腾讯的算力合同，可能收紧对华算力获取，影响 NVDA、ORCL、TSMC。"
+# ② 仍不调用模型，但把占位笔记写入库
+docker compose exec knock-on python scripts/analyze_event.py --dry-run --write --text "Oracle 取消与腾讯的算力合同，可能收紧对华算力获取，影响 NVDA、ORCL、TSMC。"
 
-# ③ 在 Obsidian 里刷新，确认 Events/年/月/ 下出现新文件，时间线能刷出来
+# ③ 在 Obsidian 里刷新，确认 Events/年/月/ 下出现新文件
 
-# ④ 密钥配好后，正式分析（会调用 NIM 或 OpenRouter）
-# 建议先把原文存进 Inbox，再给文件路径：
-pbpaste > ~/Documents/EventVault/00-Inbox/draft.txt
-python3 analyze_event.py --file ~/Documents/EventVault/00-Inbox/draft.txt
+# ④ 密钥配好后，正式分析
+docker compose exec knock-on python scripts/analyze_event.py --file /vault/00-Inbox/draft.txt
 ```
 
 成功时终端会打印 `已写入：.../Events/年/月/日期-别名.md`。回到 Obsidian 打开时间线或对应公司页（如 `Companies/NVDA.md`）即可看到。
@@ -103,21 +101,23 @@ python3 analyze_event.py --file ~/Documents/EventVault/00-Inbox/draft.txt
 指定模型提供方：
 
 ```bash
-python3 analyze_event.py --provider nim --file ~/Documents/EventVault/00-Inbox/draft.txt
-python3 analyze_event.py --provider openrouter --file ~/Documents/EventVault/00-Inbox/draft.txt
+docker compose exec knock-on python scripts/analyze_event.py --provider nim --file /vault/00-Inbox/draft.txt
+docker compose exec knock-on python scripts/analyze_event.py --provider openrouter --file /vault/00-Inbox/draft.txt
 ```
 
 ## 6. 观察列表
 
 先用占位五只：`NVDA`、`ORCL`、`TSM`、`AVGO`、`GOOGL`。编辑：
 
-`~/Documents/EventVault/Watchlists/watchlist.yaml`
+`/Users/rango/EventVault/Watchlists/watchlist.yaml`
 
 脚本会读这份文件。别名（如 `TSMC → TSM`）也在这里改。
 
 不要默认导入加密交易白名单。若以后要换成质量股名单，再单独扩这一文件。
 
-持仓与「只是相关方」的区分，改 `Holdings/holdings-map.md`。示例里腾讯是相关方，不是持仓。
+持仓与「只是相关方」的区分，改 `Holdings/holdings-map.md`。示例里腾讯是相关方。
+
+每只持仓在 `Chains/` 建一页产业链（模板 `Templates/Chain.md`）：向上写供应商，向下写客户，并单列竞争对手。示范页是 `Chains/TSM.md`（英特尔、三星写在竞争对手）。脚本分析时会读这个文件夹。链接写 `[[Chains/TSM]]`。
 
 ## 7. 同步（可选）
 

@@ -7,14 +7,32 @@ tickers:
   - NVDA
   - ORCL
   - TSM
+scope: industry
+industries:
+  - Semiconductors
 event_type: policy
 status: open
 severity: high
 impact_direction: mixed
 horizon: medium
+review_on: 2026-12-24
+valid_until: ""
+valid_basis: 这是政策信号，原文没有生效日或到期日。先按月看禁令是否落地；落地、被否认，或被一条更具体的规则替代时，关闭或改期。
+validity_judgment: editor
+judged_by: ""
+review_notes: ""
 second_order: true
 related_companies:
   - Tencent
+chains:
+  - TSM
+chain_nodes:
+  - NVIDIA
+chain_hits:
+  - holding: TSM
+    role: downstream
+    node: NVIDIA
+    path: 下游客户的先进算力出货或云上需求变化，会改先进制程与 CoWoS 的投片
 source: "示例（假想案例，非已核实新闻）"
 source_url: ""
 confidence: low
@@ -56,6 +74,14 @@ tags:
 3. 二阶 — NVDA：若限制从「芯片出口」扩展到「云上租用 / 第三方转售 / 最终用户追溯」，需求不是消失而是改道：对华直接出货承压，但美国及盟友云厂商的合规算力需求可能上升。方向取决于禁令口径和执法强度。
 4. 二阶 — TSM：先进 GPU / AI 加速器的晶圆需求与 NVDA 等客户指引绑定；若只是对华渠道收缩而全球云资本开支仍在，影响可能有限；若出现更严的设备或封装限制，才会变成中期故事。
 5. 二阶 — 执法与灰市：转售、第三地仓库、走私成为监测变量。执法加严会抬高合规溢价，也可能在短期制造供应链噪音。
+
+## 产业链传导
+
+传到台积电的路径走 [[Chains/TSM]] 的下游客户 NVIDIA：先进算力出货或云上需求变化，会改先进制程与 CoWoS 的投片。
+
+| 持仓 | 角色 | 节点 | 路径 |
+|------|------|------|------|
+| TSM | 下游 | NVIDIA | 下游客户的先进算力出货或云上需求变化，会改先进制程与 CoWoS 的投片 |
 
 ## 分标的影响
 

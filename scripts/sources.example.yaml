@@ -1,0 +1,169 @@
+# 信息源目录。真正打开哪些，由观察列表、持仓和持仓的产业链决定。
+# when:
+#   book    只要有观察或持仓就打开（全局事件，例如议息）
+#   venue   观察或持仓里有公司在这个场所披露
+#   theme   观察或持仓标了这个主题
+#   chain   某只持仓的产业链节点落在这个场所。只观察、未持仓的公司不把上下游算进来
+# 同一件事的重复报道并进 also_reported_by，不新开一条。
+
+dedupe_days: 3
+title_jaccard: 0.5
+title_min_shared: 3
+
+venues:
+  edgar:
+    - NVDA
+    - ORCL
+    - TSM
+    - AVGO
+    - GOOGL
+    - GOOG
+    - ASML
+    - AMAT
+    - LRCX
+    - KLAC
+    - INTC
+    - AAPL
+    - AMD
+    - QCOM
+    - AMZN
+    - MSFT
+    - META
+    - ENTG
+    - GFS
+    - UMC
+  tdnet:
+    - "8035"
+    - TEL
+    - 东京电子
+    - "4063"
+    - 信越化学
+    - 信越
+    - Shin-Etsu
+    - "3436"
+    - SUMCO
+    - 胜高
+  dart:
+    - Samsung
+    - Samsung Electronics
+    - Samsung Foundry
+    - 三星
+    - 三星电子
+
+sources:
+  - id: fed
+    name: 美联储 FOMC
+    tier: primary
+    lane: rates
+    scope: market
+    when: book
+    enabled: true
+    home: https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm
+    domains: [federalreserve.gov]
+    path_contains: [fomc, monetary]
+    covers: [policy]
+    why: 议息决议和声明影响全部持仓与观察。只收这一处，不另收其他央行或利率评论。
+
+  - id: reuters
+    name: 路透
+    tier: wire
+    lane: wire
+    scope: market
+    when: book
+    enabled: true
+    home: https://www.reuters.com/
+    domains: [reuters.com]
+    covers: [conflict, geopol, policy]
+    why: 唯一的通讯社。战争和外交影响全局；公司或行业的原始文件还没出来时，也先由这里补上。
+
+  - id: edgar
+    name: SEC EDGAR
+    tier: primary
+    lane: filings
+    scope: company
+    when: venue
+    venue: edgar
+    enabled: true
+    home: https://www.sec.gov/edgar
+    domains: [sec.gov]
+    covers: [earnings, mna, management, legal, product]
+    why: 这些代码自己的申报。持仓之后，产业链里同样在 EDGAR 披露的节点并进这一处，不新开来源。
+
+  - id: bis
+    name: 美国工业与安全局 BIS
+    tier: primary
+    lane: export-control
+    scope: industry
+    when: theme
+    theme: export-control
+    enabled: true
+    home: https://www.bis.gov/
+    domains: [bis.gov, bis.doc.gov]
+    covers: [policy]
+    why: 观察或持仓标了出口管制时才收。正式规则文本用公告里的联邦公报链接。
+
+  - id: ofac
+    name: 美国财政部 OFAC
+    tier: primary
+    lane: sanctions
+    scope: industry
+    when: theme
+    theme: sanctions
+    enabled: true
+    home: https://ofac.treasury.gov/recent-actions
+    domains: [ofac.treasury.gov]
+    covers: [geopol, policy]
+    why: 标了制裁主题才收。和 BIS 的物项管制不是同一份文件。
+
+  - id: tdnet
+    name: 东证 TDnet
+    tier: primary
+    lane: japan-disclosure
+    scope: industry
+    when: chain
+    venue: tdnet
+    enabled: true
+    home: https://www.release.tdnet.info/
+    domains: [release.tdnet.info, tdnet.info]
+    covers: [earnings, product, management]
+    why: 持仓产业链上的日本公司。只观察、未持仓时不打开。
+
+  - id: dart
+    name: 韩国 DART
+    tier: primary
+    lane: korea-disclosure
+    scope: industry
+    when: chain
+    venue: dart
+    enabled: true
+    home: https://englishdart.fss.or.kr/
+    domains: [dart.fss.or.kr, englishdart.fss.or.kr]
+    covers: [earnings, product, management]
+    why: 持仓产业链上的韩国公司，例如三星。未持仓时不打开。
+
+  - id: ap-elections
+    name: 美联社选举
+    tier: primary
+    lane: elections
+    scope: market
+    when: theme
+    theme: election
+    enabled: true
+    home: https://apnews.com/hub/election
+    domains: [apnews.com]
+    path_contains: [election]
+    covers: [election]
+    why: 标了选举主题才收计票结果。美联社的其他稿件不收。
+
+  - id: congress
+    name: Congress.gov
+    tier: primary
+    lane: legislation
+    scope: market
+    when: theme
+    theme: election
+    enabled: true
+    home: https://www.congress.gov/
+    domains: [congress.gov]
+    covers: [policy, election]
+    why: 和选举主题一起打开，只收之后形成的法案和表决。

@@ -1,0 +1,79 @@
+# 三个角色各自用哪个模型，在这里改。密钥不写在本文件，只写在 scripts/.env。
+# 脚本读取本文件。改完保存即可，不用改代码。
+#
+# coordinator：审核和有效期判断用哪一个角色。
+# validity.review：
+#   uncertain  只在有效期难判断时叫审核模型（默认）
+#   always     每条事件都先给审核模型过一遍
+#   off        不自动调用；需要时再运行 analyze_event.py --judge
+
+coordinator: grok
+
+validity:
+  auto_judge: true
+  review: uncertain
+  uncertain_types:
+    - election
+    - conflict
+    - policy
+    - legal
+    - geopol
+
+providers:
+  nim:
+    base_url_env: NVIDIA_NIM_BASE_URL
+    base_url: https://integrate.api.nvidia.com/v1
+    api_key_env:
+      - NVIDIA_API_KEY
+      - NVIDIA_NIM_API_KEY
+  openrouter:
+    base_url_env: OPENROUTER_BASE_URL
+    base_url: https://openrouter.ai/api/v1
+    api_key_env:
+      - OPENROUTER_API_KEY
+  xai:
+    base_url_env: XAI_BASE_URL
+    base_url: https://api.x.ai/v1
+    api_key_env:
+      - XAI_API_KEY
+
+roles:
+  fetcher:
+    title: 新闻抓取
+    enabled: true
+    provider: openrouter
+    model_env: FETCHER_MODEL
+    model: openai/gpt-4o-mini
+    temperature: 0.1
+    writes:
+      - 00-Inbox
+    duties:
+      - 判断一条材料值不值得进入收件箱
+      - 只收 sources.yaml 里的来源，重复报道并入已有笔记
+      - 不写 Events，不做有效期结论
+  editor:
+    title: Obsidian 编辑
+    enabled: true
+    provider: nim
+    model_env: EDITOR_MODEL
+    model: meta/llama-3.1-8b-instruct
+    temperature: 0.2
+    writes:
+      - Events
+    duties:
+      - 把收件箱原文写成事件笔记
+      - 填写产业链传导和初步有效期
+      - 窗口说不清时标记 validity_uncertain，交给审核
+  grok:
+    title: 协调、管理与审核
+    enabled: true
+    provider: xai
+    model_env: XAI_MODEL
+    model: grok-4
+    temperature: 0.2
+    writes:
+      - Events
+    duties:
+      - 审核编辑结果
+      - 判断难定的有效期（review_on、valid_until、valid_basis）
+      - 仍无把握时标 needs_human，不自动关闭笔记

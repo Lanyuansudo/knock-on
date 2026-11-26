@@ -29,8 +29,8 @@ AI 加速器与 CUDA 生态的核心供应商；对出口管制、云资本开�
 ## 相关事件
 
 ```dataview
-TABLE date, title, event_type, severity, impact_direction
+TABLE date, title, event_type, severity, review_on, valid_until, status
 FROM "Events"
-WHERE contains(tickers, this.ticker)
+WHERE type = "event" AND (scope = "market" OR contains(tickers, this.ticker) OR contains(chains, this.ticker) OR (scope = "industry" AND contains(industries, this.sector)))
 SORT date DESC
 ```
