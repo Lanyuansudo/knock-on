@@ -1435,34 +1435,17 @@ function renderLog() {
 }
 
 function render() {
+  const onEvents = state.view === "events";
+  const queue = onEvents ? stage.querySelector(".queue") : null;
+  const queueTop = queue ? queue.scrollTop : 0;
   renderNav();
   renderFoot();
   renderStage();
   renderLog();
-  if (state.view === "events") placeSelectedEvent(false);
-}
-
-let placeEventFrame = 0;
-
-function placeSelectedEvent(force) {
-  const frame = ++placeEventFrame;
-  requestAnimationFrame(() => {
-    if (frame !== placeEventFrame) return;
-    const queue = stage.querySelector(".queue");
-    const current = queue && queue.querySelector('.event-item[aria-current="true"]');
-    if (!queue || !current) return;
-    const queueBox = queue.getBoundingClientRect();
-    const itemBox = current.getBoundingClientRect();
-    const pad = 12;
-    const visibleTop = queueBox.top + pad;
-    const visibleBottom = queueBox.bottom - pad;
-    const fullyVisible = itemBox.top >= visibleTop && itemBox.bottom <= visibleBottom;
-    if (fullyVisible && !force) return;
-    const room = Math.max(pad, (visibleBottom - visibleTop - itemBox.height) * 0.22);
-    const delta = itemBox.top - (visibleTop + room);
-    const max = Math.max(0, queue.scrollHeight - queue.clientHeight);
-    queue.scrollTop = Math.min(max, Math.max(0, queue.scrollTop + delta));
-  });
+  if (onEvents) {
+    const nextQueue = stage.querySelector(".queue");
+    if (nextQueue) nextQueue.scrollTop = queueTop;
+  }
 }
 
 function latestEvent() {
@@ -1502,7 +1485,6 @@ function selectEvent(id) {
   pinEvent(id);
   state.view = "events";
   render();
-  placeSelectedEvent(true);
 }
 
 let logTimer = 0;
@@ -1869,7 +1851,6 @@ function paintEvents() {
   if (nextDiagram) nextDiagram.scrollLeft = scrollLeft;
   if (nextDetail) nextDetail.scrollTop = scrollTop;
   if (nextQueue) nextQueue.scrollTop = queueTop;
-  if (onEvents) placeSelectedEvent(false);
 }
 
 function applyEvents(next, rev) {
