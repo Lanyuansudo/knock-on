@@ -32,7 +32,8 @@ docker compose exec knock-on python scripts/analyze_event.py --review
 ```bash
 docker compose exec knock-on python scripts/analyze_event.py --roles
 docker compose exec knock-on python scripts/fetch_events.py --sources
-docker compose exec knock-on python scripts/fetch_events.py --source reuters --url "https://www.reuters.com/..." --text "一条新闻"
+docker compose exec knock-on python scripts/fetch_events.py --pull
+docker compose exec knock-on python scripts/fetch_events.py --source bbc --url "https://www.bbc.com/news/..." --text "一条新闻"
 docker compose exec knock-on python scripts/analyze_event.py --judge
 ```
 

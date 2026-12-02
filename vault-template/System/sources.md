@@ -10,13 +10,13 @@ python3 fetch_events.py --sources
 
 ## 三条规则
 
-1. **全局**。只要还有观察或持仓，就收美联储 FOMC 和路透。议息、战争打到全书，和你具体拿了哪一只无关。
+1. **全局**。只要还有观察或持仓，就收美联储 FOMC 和 BBC 国际。议息、战争打到全书，和你具体拿了哪一只无关。
 2. **公司**。观察或持仓里的代码若在 SEC 申报，只开一个 EDGAR，过滤到这些代码。
 3. **产业链**。只有 `holding: true` 的公司，才把它 `Chains/<代码>.md` 里的上游、下游、竞争对手算进来。日本公司打开东证，韩国公司打开 DART，美国上市的节点仍并进同一个 EDGAR。只观察、未持仓，不打开这些。
 
-主题写在 `Watchlists/watchlist.yaml` 的 `themes` 里，用来打开更窄的来源：`export-control` 才收 BIS，`sanctions` 才收 OFAC，`election` 才收美联社选举和 Congress.gov。
+主题写在 `Watchlists/watchlist.yaml` 的 `themes` 里，用来打开更窄的来源：`export-control` 才收 BIS，`sanctions` 才收 OFAC，`election` 才收 NPR 选举和 GovInfo。
 
-当前占位书单五只都在观察、没有持仓。NVDA 和 TSM 标了出口管制。因此现在打开的是 FOMC、路透、EDGAR（这五只）、BIS。东证、DART、OFAC、选举来源先关着。把 TSM 标成持仓后，台积电那页产业链里的东京电子、三星和在美国申报的设备商才会加进来。
+当前占位书单五只都在观察、没有持仓。NVDA 和 TSM 标了出口管制。因此现在打开的是 FOMC、BBC 国际、EDGAR（这五只）、BIS。东证、DART、OFAC、选举来源先关着。把 TSM 标成持仓后，台积电那页产业链里的东京电子、三星和在美国申报的设备商才会加进来。
 
 ## 事件的影响面
 

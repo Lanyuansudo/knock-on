@@ -3,6 +3,12 @@
 set -eu
 ROOT="$(CDPATH= cd -- "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
+# 登录项的 PATH 很短，也没有 Cursor 终端里的 nvm。
+if ! command -v npx >/dev/null 2>&1; then
+  latest="$(find "$HOME/.nvm/versions/node" -maxdepth 2 -type d -name bin 2>/dev/null | sort | tail -1 || true)"
+  PATH="${latest:+$latest:}/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:${PATH:-/usr/bin:/bin}"
+  export PATH
+fi
 set -a
 # shellcheck disable=SC1091
 . ./scripts/.env

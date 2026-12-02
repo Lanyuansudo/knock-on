@@ -19,6 +19,8 @@ docker compose up -d --build
 
 浏览器打开 http://127.0.0.1:8765 。左边是时间线、持仓、观察列表和配置，中间是事件和可折叠的预测分支，右边的 Grok 对话写进库里的 `System/grok-thread.json`。
 
+网页容器由 OrbStack 保持运行，不依赖 Cursor。研究台（本机 3920 端口）和登录时拉起容器的两项，装在 `~/Library/LaunchAgents/`：`com.knock-on.web`、`com.knock-on.desk`。退出 Cursor 后页面和对话都还在。本机代理 `127.0.0.1:7897` 仍要开着，研究台才能连上模型。
+
 在容器里跑脚本：
 
 ```bash

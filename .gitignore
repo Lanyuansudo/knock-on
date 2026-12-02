@@ -2,6 +2,9 @@
 .env
 **/.env
 
+# Runtime logs. Kept on this machine for 30 days, not in the vault.
+logs/
+
 # Python
 .venv/
 **/__pycache__/

@@ -6,7 +6,7 @@
 #   chain   某只持仓的产业链节点落在这个场所。只观察、未持仓的公司不把上下游算进来
 # 同一件事的重复报道并进 also_reported_by，不新开一条。
 
-dedupe_days: 3
+dedupe_days: 14
 title_jaccard: 0.5
 title_min_shared: 3
 
@@ -64,17 +64,18 @@ sources:
     covers: [policy]
     why: 议息决议和声明影响全部持仓与观察。只收这一处，不另收其他央行或利率评论。
 
-  - id: reuters
-    name: 路透
+  - id: bbc
+    name: BBC 国际
     tier: wire
     lane: wire
     scope: market
     when: book
     enabled: true
-    home: https://www.reuters.com/
-    domains: [reuters.com]
+    home: https://www.bbc.com/news/world
+    domains: [bbc.com, bbc.co.uk]
+    path_contains: [news]
     covers: [conflict, geopol, policy]
-    why: 唯一的通讯社。战争和外交影响全局；公司或行业的原始文件还没出来时，也先由这里补上。
+    why: 路透拒绝访问，改收这里。战争和外交打到全书。公司自己的申报仍看 EDGAR。
 
   - id: edgar
     name: SEC EDGAR
@@ -123,6 +124,7 @@ sources:
     when: chain
     venue: tdnet
     enabled: true
+    feed: false
     home: https://www.release.tdnet.info/
     domains: [release.tdnet.info, tdnet.info]
     covers: [earnings, product, management]
@@ -136,34 +138,35 @@ sources:
     when: chain
     venue: dart
     enabled: true
+    feed: false
     home: https://englishdart.fss.or.kr/
     domains: [dart.fss.or.kr, englishdart.fss.or.kr]
     covers: [earnings, product, management]
     why: 持仓产业链上的韩国公司，例如三星。未持仓时不打开。
 
-  - id: ap-elections
-    name: 美联社选举
+  - id: npr-elections
+    name: NPR 选举
     tier: primary
     lane: elections
     scope: market
     when: theme
     theme: election
     enabled: true
-    home: https://apnews.com/hub/election
-    domains: [apnews.com]
+    home: https://www.npr.org/sections/elections/
+    domains: [npr.org]
     path_contains: [election]
     covers: [election]
-    why: 标了选举主题才收计票结果。美联社的其他稿件不收。
+    why: 标了选举主题才收。美联社拒绝访问。NPR 的其他栏目不收。
 
-  - id: congress
-    name: Congress.gov
+  - id: govinfo
+    name: GovInfo
     tier: primary
     lane: legislation
     scope: market
     when: theme
     theme: election
     enabled: true
-    home: https://www.congress.gov/
-    domains: [congress.gov]
+    home: https://www.govinfo.gov/app/collection/bills
+    domains: [govinfo.gov]
     covers: [policy, election]
-    why: 和选举主题一起打开，只收之后形成的法案和表决。
+    why: 和选举主题一起打开，收法案和国会记录。Congress.gov 拒绝访问。

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""新闻抓取角色：只决定一条材料进不进收件箱，不写事件笔记。
+"""新闻抓取角色：程序拉取订阅，关键词筛选，再决定一条材料进不进收件箱。
 
-没有 --text / --file 时不调用模型，也不去网上轮询。
+--pull 跑一轮。没有材料参数时只打印角色和信息源，不调用模型。
 """
 
 from __future__ import annotations
@@ -104,10 +104,17 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--dry-run", action="store_true", help="不调用模型，假定收下并打印")
     parser.add_argument("--write", action="store_true", help="与 --dry-run 一起用时仍写入收件箱")
     parser.add_argument("--stdout", action="store_true", help="打印将要写入的 Markdown")
-    parser.add_argument("--source", help="sources.yaml 里的来源 id，例如 edgar、reuters")
+    parser.add_argument("--source", help="sources.yaml 里的来源 id，例如 edgar、bbc")
     parser.add_argument("--url", help="原文链接，用来核对域名并去重")
     parser.add_argument("--sources", action="store_true", help="打印常备信息源名单")
+    parser.add_argument("--pull", action="store_true", help="拉一轮订阅，关键词筛选后请抓取角色决定是否收下")
+    parser.add_argument("--pull-dry", action="store_true", help="只拉订阅并按关键词筛选，不调用模型、不写入")
     args = parser.parse_args(argv)
+
+    if args.pull or args.pull_dry:
+        import news_pull
+        news_pull.run(ae.vault_root(), dry=args.pull_dry)
+        return 0
 
     vault = ae.vault_root()
     cfg = agents.load_agents(vault)
@@ -115,7 +122,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.sources or (not args.text and not args.file_path):
         print(agents.format_roles(cfg))
         print(sources.format_sources(registry, vault))
-        print("抓取角色不主动上网轮询。材料必须来自名单，并用 --source 或 --url 标明。")
+        print("订阅默认每小时拉一次。手动跑一轮：python3 fetch_events.py --pull")
         if args.sources or (not args.text and not args.file_path):
             return 0
 

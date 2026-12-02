@@ -37,7 +37,7 @@ roles:
     enabled: true
     provider: openrouter
     model_env: FETCHER_MODEL
-    model: openai/gpt-4o-mini
+    model: nvidia/nemotron-3-ultra-550b-a55b:free
     temperature: 0.1
     writes:
       - 00-Inbox

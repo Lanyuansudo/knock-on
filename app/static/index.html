@@ -24,24 +24,27 @@
       <p class="loading">正在读取库…</p>
     </main>
 
-    <aside class="dock" aria-label="Grok">
-      <header class="dock-head">
-        <div>
-          <p class="dock-kicker">Grok</p>
-          <p class="dock-title">审核线程</p>
-        </div>
-        <span class="live" id="live">同步</span>
-      </header>
-      <p class="context" id="context">未选择事件</p>
-      <div class="prompts" id="prompts"></div>
-      <div class="log" id="log"></div>
-      <form class="composer" id="composer">
-        <label class="sr" for="draft">发给 Grok</label>
-        <textarea id="draft" rows="2" placeholder="询问当前事件的传导、有效期或信息源覆盖"></textarea>
-        <button type="submit" aria-label="发送">
-          <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M8 13V3M3.5 7.5 8 3l4.5 4.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
-        </button>
-      </form>
+    <aside class="dock" id="dock" aria-label="Grok">
+      <button type="button" class="dock-toggle" id="dock-toggle" aria-expanded="false">对话</button>
+      <div class="dock-panel">
+        <header class="dock-head">
+          <div>
+            <p class="dock-kicker">Grok</p>
+            <p class="dock-title">审核线程</p>
+          </div>
+          <button type="button" class="dock-close" id="dock-close">收起</button>
+        </header>
+        <p class="context" id="context">未选择事件</p>
+        <div class="prompts" id="prompts"></div>
+        <div class="log" id="log"></div>
+        <form class="composer" id="composer">
+          <label class="sr" for="draft">发给 Grok</label>
+          <textarea id="draft" rows="2" placeholder="问传导和有效期，或说「把苹果标成持仓」「把英伟达改回观察」"></textarea>
+          <button type="submit" aria-label="发送">
+            <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M8 13V3M3.5 7.5 8 3l4.5 4.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </button>
+        </form>
+      </div>
     </aside>
   </div>
   <script src="/app.js"></script>

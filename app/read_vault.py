@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 from datetime import date, datetime
 from pathlib import Path
@@ -25,6 +26,11 @@ def _yaml(text: str) -> tuple[dict[str, Any], str]:
     return (loaded if isinstance(loaded, dict) else {}), parts[2]
 
 
+def is_hypothetical(text: str) -> bool:
+    """整篇都看。模板说明写在正文后段时，不能只看开头。"""
+    return "假想" in text or "模板示例" in text
+
+
 def _day(value: Any) -> str:
     if isinstance(value, datetime):
         return value.date().isoformat()
@@ -46,12 +52,56 @@ def _section(body: str, heading: str) -> str:
     return "\n".join(lines).strip()
 
 
+def development_hash(text: str) -> str:
+    """只看事实、后续和公布结果。改传导段或推理时间不会变成新进展。"""
+    meta, body = _yaml(text)
+    chunks = []
+    lines = body.splitlines()
+    index = 0
+    while index < len(lines):
+        line = lines[index]
+        if line.startswith("## "):
+            title = line[3:].strip()
+            if title in {"事实", "公布结果"} or title.startswith("后续"):
+                block = [title]
+                index += 1
+                while index < len(lines) and not lines[index].startswith("## "):
+                    block.append(lines[index])
+                    index += 1
+                chunks.append("\n".join(block))
+                continue
+        index += 1
+    chunks.append(str(meta.get("results") or ""))
+    chunks.append(str(meta.get("results_branch") or ""))
+    chunks.append(str(meta.get("results_note") or ""))
+    chunks.append(str(meta.get("source_url") or ""))
+    reported = meta.get("also_reported_by") or []
+    if isinstance(reported, list):
+        chunks.append("\n".join(str(item) for item in reported))
+    return hashlib.sha256("\n".join(chunks).encode()).hexdigest()[:16]
+
+
 def _tickers(value: Any) -> list[str]:
     if not value:
         return []
     if isinstance(value, str):
         return [value]
     return [str(item) for item in value if str(item).strip()]
+
+
+def _sides(value: Any) -> list[dict[str, str]]:
+    rows = []
+    for item in value or []:
+        if not isinstance(item, dict):
+            continue
+        name = str(item.get("name") or "").strip()
+        if not name:
+            continue
+        kind = str(item.get("kind") or "stock").strip()
+        if kind not in {"stock", "sector"}:
+            kind = "sector"
+        rows.append({"name": name, "kind": kind, "note": str(item.get("note") or "").strip()})
+    return rows
 
 
 def _scenarios(value: Any) -> list[dict[str, Any]]:
@@ -63,14 +113,34 @@ def _scenarios(value: Any) -> list[dict[str, Any]]:
             confidence = float(item.get("confidence") or 0)
         except (TypeError, ValueError):
             confidence = 0.0
+        stance = item.get("stance") if isinstance(item.get("stance"), dict) else {}
         out.append({
             "id": str(item.get("id") or ""),
+            "fork": str(item.get("fork") or ""),
+            "parent": str(item.get("parent") or ""),
             "label": str(item.get("label") or ""),
             "confidence": confidence,
             "knock_on": str(item.get("knock_on") or ""),
             "tickers": _tickers(item.get("tickers")),
+            "stance": {str(key): str(value) for key, value in stance.items() if str(key).strip()},
+            "bullish": _sides(item.get("bullish")),
+            "bearish": _sides(item.get("bearish")),
         })
     return out
+
+
+def event_revision(vault: Path) -> str:
+    """事件文件的路径、修改时间和大小。只看文件系统，不解析正文，也不调用模型。"""
+    root = vault / "Events"
+    parts: list[str] = []
+    if root.is_dir():
+        for path in sorted(root.rglob("*.md")):
+            try:
+                stat = path.stat()
+            except OSError:
+                continue
+            parts.append(f"{path.relative_to(vault).as_posix()}\t{stat.st_mtime_ns}\t{stat.st_size}")
+    return hashlib.sha256("\n".join(parts).encode()).hexdigest()[:16]
 
 
 def read_events(vault: Path) -> list[dict[str, Any]]:
@@ -79,7 +149,8 @@ def read_events(vault: Path) -> list[dict[str, Any]]:
         return []
     events = []
     for path in sorted(root.rglob("*.md")):
-        meta, body = _yaml(path.read_text(encoding="utf-8"))
+        raw = path.read_text(encoding="utf-8")
+        meta, body = _yaml(raw)
         if str(meta.get("type") or "") != "event":
             continue
         rel = path.relative_to(vault).as_posix()
@@ -87,6 +158,8 @@ def read_events(vault: Path) -> list[dict[str, Any]]:
             "id": rel,
             "title": str(meta.get("title") or path.stem),
             "date": _day(meta.get("date")),
+            "pending": bool(meta.get("pending")),
+            "hypothetical": is_hypothetical(raw),
             "event_type": str(meta.get("event_type") or "other"),
             "scope": str(meta.get("scope") or "company"),
             "status": str(meta.get("status") or "open"),
@@ -99,6 +172,17 @@ def read_events(vault: Path) -> list[dict[str, Any]]:
             "review_on": _day(meta.get("review_on")),
             "valid_until": _day(meta.get("valid_until")),
             "valid_basis": str(meta.get("valid_basis") or ""),
+            "impact_phase": str(meta.get("impact_phase") or ""),
+            "phase_note": str(meta.get("phase_note") or ""),
+            "phase_checked": _day(meta.get("phase_checked")),
+            "results": str(meta.get("results") or ""),
+            "results_branch": str(meta.get("results_branch") or ""),
+            "results_note": str(meta.get("results_note") or ""),
+            "forecast_pending": bool(meta.get("forecast_pending")),
+            "analyzed": str(meta.get("analyzed") or ""),
+            "model": str(meta.get("model") or ""),
+            "reasoned_at": str(meta.get("reasoned_at") or ""),
+            "reasoning_behind": bool(meta.get("reasoned_from")) and str(meta.get("reasoned_from") or "") != development_hash(raw),
         })
     events.sort(key=lambda item: item["date"], reverse=True)
     return events

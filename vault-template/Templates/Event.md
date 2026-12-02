@@ -2,7 +2,9 @@
 type: event
 title: "{{title}}"
 date: {{date}}
+pending: false
 allDay: true
+subject: ""
 tickers: []
 scope: company
 industries: []

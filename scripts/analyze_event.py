@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""把一条事件文本分类、分析，并写入 Obsidian 库中的结构化 Markdown 事件笔记。
+"""把一条事件文本归档进 Obsidian，并由研究助手补上推理和预测。
 
+归档用配置里的编辑或抓取模型。情景、概率、传导和仓位只问 Grok。
 密钥只从环境变量或 .env 读取，绝不写死在代码里。
-默认优先使用 NVIDIA NIM（免费额度），未配置或失败时再尝试 OpenRouter。
 没有新文本时不要调用本脚本——不要拿它做空转轮询。
 """
 
@@ -291,6 +291,7 @@ SCHEMA_HINT = """
 {
   "title": "简短中文标题",
   "date": "YYYY-MM-DD",
+  "pending": false,
   "slug": "英文短横线别名，如 orcl-tencent-compute",
   "tickers": ["NVDA"],
   "scope": "market|industry|company",
@@ -323,14 +324,20 @@ SCHEMA_HINT = """
   "monitors": ["总监测点"],
   "open_questions": ["待验证问题"],
   "scenarios": [
-    {"id": "A", "label": "互斥分支", "confidence": 0.5, "knock_on": "这一支对持仓的传导", "tickers": ["NVDA"]}
+    {"id": "A", "fork": "这一问的名字", "parent": "", "label": "互斥结果", "confidence": 0.5, "knock_on": "这一支的传导", "tickers": ["NVDA"], "stance": {"TSM": "持有"}, "bullish": [{"name": "NVDA", "kind": "stock", "note": "为什么这一支利好"}], "bearish": [{"name": "数据中心资本开支", "kind": "sector", "note": "为什么这一支利空"}]}
   ]
 }
 scope 是影响面，不要和 horizon 混用。
 议息、战争、选举结果用 market，tickers 可以留空，因为它们打到全部观察和持仓。
 一条产业链或一个行业用 industry，并在 industries 里写公司页 sector 的同样字样，例如 Semiconductors。
 只打到个别公司用 company。
-有多条互斥路径（例如中期选举的几种开票结果）才填 scenarios。confidence 是这一支推理的把握，不要求各支相加为 1。没有分支时 scenarios 为 []。
+原文如果是商讨、拟议、据报道或尚未宣布，仍然要写成事件。第一问就是这件事成不成，不要把它写成已经发生。没证实的放进 facts_unverified。
+date 是事情发生或公布的那一天，不是这篇报道的日期。听证、财报、投票还没到时，date 用那个未来的日子。还没有确定日子、事情仍在商谈时，date 用报道日，并把 pending 设为 true。
+同一个问题的几个互斥结果必须写在同一个 fork 里，confidence 相加为 1。不要把每一支拆成一个单独的 fork。
+国会听证、作证、出口管制问询还没召开时也要写成事件。第一问是这场听证对出口管制和行业信心的口径，不要把未经证实的人事或安全指控写成已核验事实。
+公司已经排定财报日、数字还没公布时，也要写成事件。第一问是这份业绩和下一季指引把需求读成哪一种。日历上的一致预期不是公司指引，放进 facts_unverified，并写明它来自日历。不要把还没公布的营收和利润写成已核验事实。
+结果还没发生时，用 scenarios 做多步推理。同一个 fork 是一个问题，里面的 confidence 是该结果的预测概率，必须相加为 1。后一个问题只有在前一支发生后才看时，parent 填那一支的 id。不要把一条链上的每一格都写成必然发生，也不要把整条链都标成利好或利空。
+每一支都要写 bullish 和 bearish，可以是空数组。bullish 是这一支利好的股票或板块，bearish 是利空的。股票 kind 为 stock，name 必须是持仓或观察列表里的代码。板块 kind 为 sector，name 用中文板块名。note 用一句中文说明为什么是这一支。没被这一支改方向的代码不要写。持仓和观察都要逐个看过。子分支要写这一整支世界里的利好和利空，让人只看这一支也完整。stance 只写这一支真发生时持仓要加仓、减仓还是持有。没有分歧时 scenarios 为 []。
 tickers 只能使用观察列表中的代码（已做别名映射，如 TSMC→TSM）。
 不在观察列表、但出现在传导链上的名称放入 related_companies。
 chain_hits.holding 必须是某条产业链的代码。该代码若在观察列表里，同时放进 tickers。
@@ -346,33 +353,129 @@ status 保持 open。不要编造投票日、停火日或财报日。
 """.strip()
 
 
-def build_messages(
+FILING_HINT = """
+请只返回一个 JSON 对象（不要 Markdown 围栏，不要解说），字段如下：
+{
+  "title": "简短中文标题",
+  "date": "YYYY-MM-DD",
+  "pending": false,
+  "slug": "英文短横线别名",
+  "tickers": ["NVDA"],
+  "scope": "market|industry|company",
+  "industries": ["Semiconductors"],
+  "event_type": "earnings|product|legal|mna|policy|election|conflict|geopol|management|other",
+  "status": "open",
+  "horizon": "immediate|short|medium|long",
+  "related_companies": ["Tencent"],
+  "source": "来源简称或空字符串",
+  "source_url": "",
+  "tags": ["event"],
+  "summary": "三四句中文，只复述原文",
+  "facts_verified": ["原文已经写明的事实"],
+  "facts_unverified": ["原文没证实的说法"]
+}
+这是归档，不是研究判断。不要写 scenarios、confidence、stance、knock_on、bullish、bearish、transmission、impact_direction、severity。
+不要写概率、仓位、利好、利空或传导。
+scope 是影响面。议息、战争、选举结果用 market。一条产业链或一个行业用 industry。只打到个别公司用 company。
+date 是事情发生或公布的那一天，不是这篇报道的日期，也不是今天。原文写了报道日时，事件日不能晚于报道日。标题只是在复述已经宣布的交易时，date 用宣布日；原文没有宣布日就用报道日。听证、财报、投票还没到时，date 用那个未来的日子。还没有确定日子时，date 用报道日，并把 pending 设为 true。
+tickers 只能使用观察列表中的代码。不在名单上的名称放入 related_companies。
+没证实的放进 facts_unverified。不要编造原文里没有的日期和数字。
+""".strip()
+
+DECISION_FIELDS = (
+    "scenarios",
+    "transmission",
+    "impacts",
+    "chain_hits",
+    "impact_direction",
+    "severity",
+    "confidence",
+    "second_order",
+    "monitors",
+    "open_questions",
+)
+
+
+def filing_messages(
     text: str,
     symbols: list[str],
     aliases: dict[str, str],
     event_date: str,
-    chains: list[dict[str, Any]] | None = None,
 ) -> list[dict[str, str]]:
     alias_txt = ", ".join(f"{k}→{v}" for k, v in aliases.items()) or "（无）"
     system = (
-        "你是事件分析助手，服务于个人投资研究笔记。"
-        "只做分类、传导和影响判断，不要给出买卖指令，不要编造来源。"
-        "对照持仓的产业链：上游供应商、下游客户、竞争对手出事，都可能传到持仓。"
-        "有效期说不清时不要硬填日期，把 validity_uncertain 设为 true，交给审核角色。"
+        "你只把新闻原文归档成笔记字段。"
+        "不要做推理，不要写预测概率，不要写仓位、利好、利空或传导。"
         "输出必须是合法 JSON。"
     )
     user = (
         f"今天日期：{event_date}\n"
         f"观察列表：{', '.join(symbols) or '（空）'}\n"
         f"别名映射：{alias_txt}\n\n"
-        f"{chain_prompt_block(chains or [])}\n\n"
         f"事件原文：\n{text.strip()}\n\n"
-        f"{SCHEMA_HINT}"
+        f"{FILING_HINT}"
     )
     return [
         {"role": "system", "content": system},
         {"role": "user", "content": user},
     ]
+
+
+def decision_prompt(
+    text: str,
+    symbols: list[str],
+    aliases: dict[str, str],
+    event_date: str,
+    filing: dict[str, Any],
+    chains: list[dict[str, Any]] | None = None,
+) -> str:
+    alias_txt = ", ".join(f"{k}→{v}" for k, v in aliases.items()) or "（无）"
+    filed = {
+        "title": filing.get("title"),
+        "date": filing.get("date"),
+        "event_type": filing.get("event_type"),
+        "tickers": filing.get("tickers"),
+        "summary": filing.get("summary"),
+        "facts_verified": filing.get("facts_verified"),
+        "facts_unverified": filing.get("facts_unverified"),
+    }
+    return (
+        "[事件分析]\n"
+        "下面是已经归档的事实。你只补研究判断：情景、预测概率、传导、利好利空和仓位。\n"
+        "不要新编原文里没有的数字、日期或已核验事实。同一问的 confidence 加总必须是 1。\n"
+        "stance 只写这一支真会改仓位的持仓，取值只限加仓、减仓、持有。没被这一支改到的名字不要写。\n"
+        "标成模板示例或假想的材料不要当成事实，也不要据此改仓位。\n"
+        "只返回一个 JSON 对象，不要解说。\n"
+        f"今天日期：{event_date}\n"
+        f"观察列表：{', '.join(symbols) or '（空）'}\n"
+        f"别名映射：{alias_txt}\n\n"
+        f"{chain_prompt_block(chains or [])}\n\n"
+        f"归档：{json.dumps(filed, ensure_ascii=False)}\n\n"
+        f"原文：\n{text.strip()[:4000]}\n\n"
+        "{\n"
+        '  "impact_direction": "bullish|bearish|mixed|unclear",\n'
+        '  "severity": "low|medium|high|critical",\n'
+        '  "confidence": "low|medium|high",\n'
+        '  "second_order": true,\n'
+        '  "transmission": ["一阶：...", "二阶：..."],\n'
+        '  "impacts": [{"ticker": "NVDA", "direction": "mixed", "thesis": "逻辑", "monitors": ["监测点"]}],\n'
+        '  "monitors": ["总监测点"],\n'
+        '  "open_questions": ["待验证问题"],\n'
+        '  "chain_hits": [{"holding": "TSM", "role": "upstream|downstream|competitor", "node": "节点", "path": "如何传到持仓"}],\n'
+        '  "scenarios": [{"id": "A", "fork": "这一问的名字", "parent": "", "label": "互斥结果", "confidence": 0.5, "knock_on": "这一支的传导", "tickers": ["NVDA"], "stance": {"TSM": "持有"}, "bullish": [{"name": "NVDA", "kind": "stock", "note": "为什么"}], "bearish": []}]\n'
+        "}\n"
+        "同一个问题的互斥结果必须在同一个 fork，confidence 相加为 1。后一步才看的问题，parent 填前一支的 id。\n"
+        "没有分歧时 scenarios 为 []。chain_hits 没有命中时为 []。\n"
+        "听证还没召开时，第一问是口径会不会变，不要把未经证实的人事或安全指控写成事实。\n"
+        "财报还没公布时，第一问是业绩和下一季指引把需求读成哪一种。日历上的一致预期不是公司指引。"
+    )
+
+
+def ask_research(vault: Path, prompt: str) -> str:
+    """推理和预测只问研究助手。归档模型不参与。"""
+    import server
+
+    return server.ask_desk(vault, prompt)
 
 
 def _chat(url: str, key: str, payload: dict[str, Any], extra_headers: dict[str, str] | None = None) -> str:
@@ -426,7 +529,7 @@ def call_openrouter(messages: list[dict[str, str]]) -> tuple[str, str]:
     if not key:
         raise RuntimeError("未设置 OPENROUTER_API_KEY")
     base = os.environ.get("OPENROUTER_BASE_URL", "https://openrouter.ai/api/v1").rstrip("/")
-    model = os.environ.get("OPENROUTER_MODEL", "openai/gpt-4o-mini")
+    model = os.environ.get("OPENROUTER_MODEL", "nvidia/nemotron-3-ultra-550b-a55b:free")
     extra: dict[str, str] = {}
     ref = os.environ.get("OPENROUTER_HTTP_REFERER", "").strip()
     title = os.environ.get("OPENROUTER_APP_TITLE", "EventVault").strip()
@@ -511,12 +614,44 @@ def _yaml_scalar(value: Any) -> str:
     return text
 
 
+def _impact_sides(raw: Any, watchlist: dict[str, Any], symbols: set[str]) -> list[dict[str, str]]:
+    rows: list[dict[str, str]] = []
+    seen: set[tuple[str, str]] = set()
+    for item in raw or []:
+        if isinstance(item, str):
+            item = {"name": item}
+        if not isinstance(item, dict):
+            continue
+        kind = str(item.get("kind") or "stock").strip().lower()
+        if kind not in {"stock", "sector"}:
+            kind = "sector"
+        name = str(item.get("name") or item.get("ticker") or "").strip()
+        note = str(item.get("note") or "").strip()
+        if kind == "stock":
+            mapped = normalize_ticker(name, watchlist)
+            if mapped not in symbols:
+                continue
+            name = mapped
+        if not name:
+            continue
+        key = (kind, name)
+        if key in seen:
+            continue
+        seen.add(key)
+        rows.append({"name": name, "kind": kind, "note": note})
+    return rows
+
+
 def _yaml_scenarios(items: list[dict[str, Any]]) -> str:
     if not items:
         return "scenarios: []"
     lines = ["scenarios:"]
     for item in items:
         lines.append(f"  - id: {_yaml_scalar(item.get('id') or '')}")
+        if item.get("fork"):
+            lines.append(f"    fork: {_yaml_scalar(item.get('fork') or '')}")
+        if item.get("parent"):
+            lines.append(f"    parent: {_yaml_scalar(item.get('parent') or '')}")
         lines.append(f"    label: {_yaml_scalar(item.get('label') or '')}")
         confidence = item.get("confidence")
         lines.append(f"    confidence: {confidence if isinstance(confidence, (int, float)) else 0}")
@@ -528,7 +663,26 @@ def _yaml_scenarios(items: list[dict[str, Any]]) -> str:
                 lines.append(f"      - {_yaml_scalar(ticker)}")
         else:
             lines.append("    tickers: []")
+        stance = item.get("stance") if isinstance(item.get("stance"), dict) else {}
+        if stance:
+            lines.append("    stance:")
+            for key, value in stance.items():
+                lines.append(f"      {key}: {_yaml_scalar(value)}")
+        _yaml_sides(lines, "bullish", item.get("bullish"))
+        _yaml_sides(lines, "bearish", item.get("bearish"))
     return "\n".join(lines)
+
+
+def _yaml_sides(lines: list[str], key: str, items: Any) -> None:
+    rows = [item for item in (items or []) if isinstance(item, dict) and str(item.get("name") or "").strip()]
+    if not rows:
+        lines.append(f"    {key}: []")
+        return
+    lines.append(f"    {key}:")
+    for item in rows:
+        lines.append(f"      - name: {_yaml_scalar(item.get('name') or '')}")
+        lines.append(f"        kind: {_yaml_scalar(item.get('kind') or 'stock')}")
+        lines.append(f"        note: {_yaml_scalar(item.get('note') or '')}")
 
 
 def _yaml_chain_hits(hits: list[dict[str, str]]) -> str:
@@ -630,6 +784,72 @@ def apply_validity(
     return {"review_on": review_on, "valid_until": valid_until, "valid_basis": basis}
 
 
+_MONTHS = {
+    "january": 1, "february": 2, "march": 3, "april": 4, "may": 5, "june": 6,
+    "july": 7, "august": 8, "september": 9, "october": 10, "november": 11, "december": 12,
+    "jan": 1, "feb": 2, "mar": 3, "apr": 4, "jun": 6, "jul": 7, "aug": 8, "sep": 9, "sept": 9,
+    "oct": 10, "nov": 11, "dec": 12,
+}
+
+
+def _mentioned_days(text: str) -> list[date]:
+    found: list[date] = []
+    for match in re.finditer(r"(20\d{2})-(\d{2})-(\d{2})", text):
+        try:
+            found.append(date(int(match.group(1)), int(match.group(2)), int(match.group(3))))
+        except ValueError:
+            continue
+    for match in re.finditer(r"([A-Za-z]+)\s+(\d{1,2}),\s*(20\d{2})", text):
+        month = _MONTHS.get(match.group(1).casefold())
+        if not month:
+            continue
+        try:
+            found.append(date(int(match.group(3)), month, int(match.group(2))))
+        except ValueError:
+            continue
+    return found
+
+
+def _catalyst_date(date_s: str, blob: str, etype: str) -> str:
+    """报道日被写成事件日、正文里又有一个明确的未来日子时，改到那个日子。"""
+    if etype not in {"earnings", "policy", "election", "product"}:
+        return date_s
+    today = date.today()
+    future = sorted({day for day in _mentioned_days(blob) if day > today})
+    if not future:
+        return date_s
+    if len(future) > 1 and (future[-1] - future[0]).days > 3:
+        return date_s
+    try:
+        current = date.fromisoformat(date_s)
+    except ValueError:
+        current = today
+    if current > today:
+        return date_s
+    return future[0].isoformat()
+
+
+def _collapse_split_forks(scenarios: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """模型把一个问题拆成多个 fork、每个 fork 只有一支时，收成同一问。"""
+    roots = [item for item in scenarios if not item.get("parent")]
+    if len(roots) < 2:
+        return scenarios
+    names = [item.get("fork") or "" for item in roots]
+    if len(set(names)) != len(roots):
+        return scenarios
+    total = sum(float(item.get("confidence") or 0) for item in roots)
+    if total < 0.9 or total > 1.1:
+        return scenarios
+    shared = names[0] or "结果尚未发生时的预测"
+    scale = 1 / total
+    scaled = [round(float(item.get("confidence") or 0) * scale, 2) for item in roots]
+    scaled[0] = round(scaled[0] + (1 - sum(scaled)), 2)
+    for item, confidence in zip(roots, scaled):
+        item["fork"] = shared
+        item["confidence"] = confidence
+    return scenarios
+
+
 def normalize_result(
     data: dict[str, Any],
     watchlist: dict[str, Any],
@@ -657,6 +877,13 @@ def normalize_result(
     if not re.match(r"^\d{4}-\d{2}-\d{2}$", date_s):
         date_s = event_date
     etype = str(data.get("event_type") or "other").strip().lower()
+    blob = " ".join([
+        str(data.get("title") or ""),
+        str(data.get("summary") or ""),
+        " ".join(str(item) for item in (data.get("facts_verified") or [])),
+        " ".join(str(item) for item in (data.get("facts_unverified") or [])),
+    ])
+    date_s = _catalyst_date(date_s, blob, etype if etype in EVENT_WINDOWS else "other")
     if etype not in EVENT_WINDOWS:
         etype = "other"
     scope = str(data.get("scope") or "").strip().lower()
@@ -688,18 +915,36 @@ def normalize_result(
             mapped = normalize_ticker(str(ticker), watchlist)
             if mapped in symbols and mapped not in branch_tickers:
                 branch_tickers.append(mapped)
+        stance = {}
+        raw_stance = item.get("stance") if isinstance(item.get("stance"), dict) else {}
+        for key, value in raw_stance.items():
+            mapped = normalize_ticker(str(key), watchlist)
+            label = str(value or "").strip()
+            if mapped in symbols and label in {"加仓", "减仓", "持有"}:
+                stance[mapped] = label
         scenarios.append({
             "id": str(item.get("id") or chr(65 + len(scenarios))),
+            "fork": str(item.get("fork") or "").strip(),
+            "parent": str(item.get("parent") or "").strip(),
             "label": str(item.get("label")).strip(),
             "confidence": confidence,
             "knock_on": str(item.get("knock_on") or "").strip(),
             "tickers": branch_tickers,
+            "stance": stance,
+            "bullish": _impact_sides(item.get("bullish"), watchlist, symbols),
+            "bearish": _impact_sides(item.get("bearish"), watchlist, symbols),
         })
+    scenarios = _collapse_split_forks(scenarios)
+    talks = bool(re.search(r"商讨|谈判|talks|尚未宣布", blob, re.I))
+    pending = bool(data.get("pending")) or (etype == "mna" and talks and date_s <= today_iso())
+    if date_s > today_iso():
+        pending = False
     validity = apply_validity(data, etype, date_s)
     return {
         "type": "event",
         "title": str(data.get("title") or "未命名事件").strip(),
         "date": date_s,
+        "pending": pending,
         "allDay": True,
         "tickers": tickers,
         "scope": scope,
@@ -741,6 +986,7 @@ def render_note(data: dict[str, Any]) -> str:
         "type: event",
         f"title: {_yaml_scalar(data['title'])}",
         f"date: {data['date']}",
+        f"pending: {'true' if data.get('pending') else 'false'}",
         "allDay: true",
         "tickers:" if data["tickers"] else "tickers: []",
     ]
@@ -1041,26 +1287,23 @@ def run_editor_model(provider_flag: str | None, messages: list[dict[str, str]], 
     try:
         if not roles.writes_allowed(agents, "editor", "Events"):
             raise roles.RoleError("editor 的 writes 不含 Events")
-        return roles.complete(agents, "editor", messages)
+        return roles.complete(agents, "editor", messages, max_tokens=4000, timeout=120)
     except roles.MissingKey as e:
         print(f"编辑角色不可用（{e}），改走 NIM / OpenRouter。")
         return run_model("auto", messages)
 
 
 def judge_data(data: dict[str, Any], source_text: str, agents: dict[str, Any]) -> dict[str, Any]:
-    import agents as roles
-    name = roles.coordinator_name(agents)
+    del agents
     try:
-        if not roles.writes_allowed(agents, name, "Events"):
-            raise roles.RoleError(f"{name} 的 writes 不含 Events，不能改有效期。")
-        raw, model_name = roles.complete(agents, name, judge_messages(data, source_text), max_tokens=800)
+        raw = ask_research(vault_root(), "[有效期]\n" + judge_messages(data, source_text)[1]["content"])
         parsed = parse_model_json(raw)
-    except (roles.RoleError, roles.MissingKey, SystemExit) as e:
+    except (SystemExit, OSError, RuntimeError) as e:
         data["validity_judgment"] = "needs_human"
         data["review_notes"] = f"审核没有完成：{e}"
         print(data["review_notes"])
         return data
-    return apply_grok(data, parsed, model_name)
+    return apply_grok(data, parsed, "grok")
 
 
 def patch_frontmatter(text: str, updates: dict[str, Any]) -> str:
@@ -1252,11 +1495,31 @@ def main(argv: list[str] | None = None) -> int:
         result = stub_analysis(raw_text, symbols, event_date)
         model_name = "dry-run"
     else:
-        messages = build_messages(
-            raw_text, symbols, watchlist.get("aliases") or {}, event_date, chains
+        messages = filing_messages(
+            raw_text, symbols, watchlist.get("aliases") or {}, event_date
         )
-        raw, model_name = run_editor_model(args.provider, messages, agent_cfg)
-        result = parse_model_json(raw)
+        raw, _filed_by = run_editor_model(args.provider, messages, agent_cfg)
+        try:
+            result = parse_model_json(raw)
+        except SystemExit:
+            if args.provider or (os.environ.get("LLM_PROVIDER") or "").strip():
+                raise
+            print("归档没有写成合法 JSON，改由抓取角色再归档一次。")
+            raw, _filed_by = roles.complete(agent_cfg, "fetcher", messages, max_tokens=4000, timeout=120)
+            result = parse_model_json(raw)
+        for key in DECISION_FIELDS:
+            result.pop(key, None)
+        try:
+            decision = parse_model_json(ask_research(
+                vault,
+                decision_prompt(raw_text, symbols, watchlist.get("aliases") or {}, event_date, result, chains),
+            ))
+        except (SystemExit, OSError, RuntimeError) as exc:
+            raise SystemExit(f"研究助手没有写成推理，笔记先不落盘：{exc}") from exc
+        for key in DECISION_FIELDS:
+            if key in decision:
+                result[key] = decision[key]
+        model_name = "grok"
 
     data = normalize_result(result, watchlist, model_name, event_date, chains)
     import sources as source_registry

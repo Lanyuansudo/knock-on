@@ -11,9 +11,19 @@ services:
       TZ: Asia/Shanghai
       KNOCK_BIND: 0.0.0.0
       KNOCK_DESK_URL: http://host.docker.internal:3920
+      KNOCK_ENV_FILE: /app/scripts/.env
+      KNOCK_LOG_DIR: /app/logs
+      http_proxy: http://host.docker.internal:7897
+      https_proxy: http://host.docker.internal:7897
+      HTTP_PROXY: http://host.docker.internal:7897
+      HTTPS_PROXY: http://host.docker.internal:7897
+      NO_PROXY: localhost,127.0.0.1,host.docker.internal
+      no_proxy: localhost,127.0.0.1,host.docker.internal
     env_file:
       - scripts/.env
     volumes:
       - /Users/rango/EventVault:/vault
       - ./app:/app/app:ro
+      - ./scripts:/app/scripts
+      - ./logs:/app/logs
     restart: unless-stopped

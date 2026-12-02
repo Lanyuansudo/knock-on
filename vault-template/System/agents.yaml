@@ -43,14 +43,14 @@ roles:
     enabled: true
     provider: openrouter
     model_env: FETCHER_MODEL
-    model: openai/gpt-4o-mini
+    model: nvidia/nemotron-3-ultra-550b-a55b:free
     temperature: 0.1
     writes:
       - 00-Inbox
     duties:
       - 判断一条材料值不值得进入收件箱
       - 只收 sources.yaml 里的来源，重复报道并入已有笔记
-      - 不写 Events，不做有效期结论
+      - 不写概率、传导和仓位
   editor:
     title: Obsidian 编辑
     enabled: true
@@ -61,9 +61,9 @@ roles:
     writes:
       - Events
     duties:
-      - 把收件箱原文写成事件笔记
-      - 填写产业链传导和初步有效期
-      - 窗口说不清时标记 validity_uncertain，交给审核
+      - 把收件箱原文归档成标题、日期、事实和出处
+      - 不写概率、传导和仓位
+      - 研究判断由 Grok 写成后再落盘
   grok:
     title: 协调、管理与审核
     enabled: true
@@ -74,6 +74,6 @@ roles:
     writes:
       - Events
     duties:
-      - 审核编辑结果
-      - 判断难定的有效期（review_on、valid_until、valid_basis）
-      - 仍无把握时标 needs_human，不自动关闭笔记
+      - 写事件推理、预测概率、传导和仓位
+      - 修订已有情景的概率，并判断难定的有效期
+      - 仍无把握时不改数字，也不自动关闭笔记
